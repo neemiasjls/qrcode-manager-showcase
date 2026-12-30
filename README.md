@@ -29,29 +29,49 @@ flowchart LR
 
 ## O que faz
 
-- **Plaquinhas:** links com identificador aleatório ou personalizado, troca de destino com histórico. Trocar o identificador de uma plaquinha já impressa mantém o antigo como apelido que continua funcionando.
-- **Destinos prontos:** avaliação no Google, perfil do Instagram ou link livre. O painel monta o endereço certo a partir do que a pessoa cola.
-- **Lotes:** gera várias plaquinhas de uma vez e baixa um ZIP pronto para personalizar, com cada QR code em SVG e PNG e uma planilha de códigos e endereços; depois cada uma é vinculada a um cliente e a um destino.
-- **Clientes:** cadastro simples com as plaquinhas de cada um.
-- **Estatísticas:** acessos por dia, celular × computador, com filtro de robôs.
-- **Painel administrativo** com login por usuário e aviso quando o endereço base ainda é provisório, para não imprimir QR com endereço errado.
+| Parte | Para que serve |
+|---|---|
+| Plaquinhas | cada uma com link fixo e destino que pode ser trocado |
+| Destinos prontos | avaliação no Google, perfil do Instagram ou link livre |
+| Lotes | gera várias de uma vez, com os arquivos prontos para impressão |
+| Clientes | cadastro com as plaquinhas de cada um |
+| Estatísticas | acessos por dia, celular e computador |
 
 ---
 
-## Decisões técnicas
+## Estrutura
 
-- **Redirecionamento 302 sem cache:** um 301 ficaria preso no cache dos leitores de QR e impediria trocar o destino.
-- **Identificadores permanentes:** o banco garante que um identificador nunca volta a ser usado, para uma plaquinha impressa nunca apontar para o cliente errado.
-- **Destino conferido:** só endereço https público. Rede interna, IP solto, link com senha embutida e laço para o próprio domínio são recusados, e um nome escrito com letras de outro alfabeto pede confirmação, porque pode imitar uma marca.
-- **Autenticação própria:** senha com scrypt e sessão em JWT num cookie HttpOnly; a sessão é conferida no banco a cada ação, o que permite revogá-la. A tentativa de login é gravada antes de conferir a senha, com espera crescente.
-- **Edição sem atropelo:** cada tela carrega a versão do registro, e salvar por cima da mudança de outra pessoa é recusado com aviso.
-- **Rastro e freio:** toda escrita fica na auditoria, e existe uma pausa de emergência para as trocas de destino.
-- **Privacidade de quem escaneia:** as estatísticas não guardam o navegador nem o IP da pessoa.
-- **Banco protegido:** acesso só pelo servidor, tabelas com RLS e sem permissões para papéis públicos.
-- **Migrações com verificação:** uma migração alterada depois de aplicada é recusada.
-- **Ambiente com um comando:** um script sobe banco e aplicação no Windows, gerando os segredos locais sozinho.
+```mermaid
+flowchart LR
+    V["Quem escaneia"] --> APP
+    A["Dono<br/>(painel com login)"] --> APP
+    APP["Next.js<br/>painel, regras e redirecionamento"] --> DB[("PostgreSQL<br/>em Docker")]
+```
 
-Comecei com Supabase e depois migrei para um PostgreSQL simples em Docker com autenticação própria, para ter menos peças e controle total das regras.
+- **Uma aplicação só** cuida do painel e do redirecionamento.
+- **Troca imediata:** o redirecionamento não fica guardado no celular de quem escaneia, então o destino novo vale na hora.
+- **Link impresso é para sempre:** um código já usado nunca volta para outro cliente.
+- **270 testes automatizados.**
+
+---
+
+## Problemas reais e como resolvi
+
+| Problema | Decisão | Por quê |
+|---|---|---|
+| O destino muda, mas a plaquinha já está impressa | O QR aponta para um link fixo, com redirecionamento temporário (302) e sem cache | Um 301 ficaria preso no leitor e impediria a troca |
+| Um código antigo poderia cair em outro cliente | O banco garante que um identificador nunca é reaproveitado | A plaquinha impressa não pode mandar para o lugar errado |
+| Alguém tenta usar o link para enganar quem escaneia | Só endereço público e seguro é aceito, e nome que imita marca pede confirmação | Quem escaneia confia no balcão onde a plaquinha está |
+| Duas pessoas editam a mesma plaquinha | Salvar por cima da mudança do outro é recusado, com aviso | A última gravação não apaga a anterior em silêncio |
+| Medir acessos sem vigiar ninguém | Robôs são filtrados e o aparelho da pessoa não é guardado | O número fica honesto e a privacidade também |
+
+Comecei com Supabase e migrei para um PostgreSQL simples em Docker com autenticação própria: menos peças e controle total das regras.
+
+---
+
+## O que eu fiz
+
+Projeto inteiro: ideia, regras, telas, banco, autenticação, redirecionamento, geração dos arquivos para impressão e testes.
 
 ---
 
