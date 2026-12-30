@@ -14,6 +14,17 @@ Cada plaquinha recebe um link fixo, gravado no QR code (e, se quiser, num chip N
 
 ---
 
+## Números
+
+| | |
+|---|---|
+| **270** testes automáticos | mais os testes do banco, contra um PostgreSQL de verdade |
+| **13** telas | painel, plaquinhas, lotes, clientes e atividade |
+| **12** tabelas | PostgreSQL |
+| **14** mudanças de banco versionadas | aplicadas em ordem, por script |
+
+---
+
 ## Como funciona
 
 ```mermaid
@@ -55,6 +66,64 @@ flowchart LR
 
 ---
 
+## O que acontece em uma leitura
+
+```mermaid
+sequenceDiagram
+    actor P as Quem escaneia
+    participant A as Aplicação
+    participant B as Banco de dados
+    P->>A: abre o link do QR code
+    A->>B: qual é o destino desta plaquinha?
+    B-->>A: destino atual
+    A->>A: confere se o endereço é seguro
+    A-->>P: leva ao destino
+    Note over A,B: só depois de responder
+    A->>B: registra a leitura, sem identificar a pessoa
+```
+
+**O que esse desenho garante:** quem escaneia nunca espera a estatística ser gravada, e se ela falhar a plaquinha continua funcionando.
+
+### A vida de uma plaquinha
+
+```mermaid
+stateDiagram-v2
+    state "Sem dono" as N
+    state "Ativa" as A
+    state "Pausada" as P
+    state "Arquivada" as X
+    [*] --> N: criada sozinha ou em lote
+    N --> A: ganha cliente e destino
+    A --> A: troca de destino
+    A --> P: pausa
+    P --> A: volta
+    A --> X: encerra
+    P --> X: encerra
+```
+
+### Como os dados se ligam
+
+```mermaid
+erDiagram
+    CLIENTE["Cliente"]
+    PLAQUINHA["Plaquinha"]
+    LOTE["Lote"]
+    LINK_IMPRESSO["Link impresso"]
+    HISTORICO_DE_DESTINO["Histórico de destino"]
+    LEITURA["Leitura"]
+    RESUMO_DO_DIA["Resumo do dia"]
+    CLIENTE ||--o{ PLAQUINHA : tem
+    LOTE ||--o{ PLAQUINHA : gera
+    PLAQUINHA ||--|{ LINK_IMPRESSO : responde
+    PLAQUINHA ||--o{ HISTORICO_DE_DESTINO : guarda
+    PLAQUINHA ||--o{ LEITURA : recebe
+    LEITURA }o--|| RESUMO_DO_DIA : soma
+```
+
+Visão simplificada: mostra as ligações, não o banco inteiro.
+
+---
+
 ## Problemas reais e como resolvi
 
 | Problema | Decisão | Por quê |
@@ -77,6 +146,6 @@ Projeto inteiro: ideia, regras, telas, banco, autenticação, redirecionamento, 
 
 ## Sobre o código
 
-O código é **privado**. Mostro a arquitetura e trechos em entrevista.
+O código é **privado**. Em entrevista, mostro o sistema funcionando, a arquitetura e trechos do código.
 
 Contato: [LinkedIn](https://www.linkedin.com/in/neemiasjls/)
